@@ -100,6 +100,39 @@ app.use("/api/ai",protect,
     )
 );
 
+
+/*
+* GitHub OAuth Callback
+* Intentionally does not use the normal protect middleware.
+* OAuth state validation will protect this endpoint.
+*/
+app.use(
+    "/api/github/callback",
+    proxy(process.env.GITHUB_SERVICE, {
+        proxyReqPathResolver: (req) => {
+            const query = req.originalUrl.includes("?")
+                ? req.originalUrl.slice(req.originalUrl.indexOf("?"))
+                : "";
+
+            return `/callback${query}`;
+        }
+    })
+);
+
+/*
+* GitHub Service
+* Protected using the existing ZS Code session.
+*/
+app.use(
+    "/api/github",
+    protect,
+    proxyWithHeader(
+        process.env.GITHUB_SERVICE,
+        "github"
+    )
+);
+
+
 app.get("/",(req,res)=>{
     res.json({message:"Gateway is Healthy"})
 })
