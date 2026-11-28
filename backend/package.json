@@ -1,5 +1,18 @@
 {
   "type": "module",
+  
+"scripts": {
+  "dev:auth": "npm --prefix ./services/auth run dev",
+  "dev:ai": "npm --prefix ./services/ai run dev",
+  "dev:terminal": "npm --prefix ./services/terminal run dev",
+  "dev:project": "npm --prefix ./services/project run dev",
+  "dev:file": "npm --prefix ./services/file run dev",
+
+  "dev:gateway": "npm --prefix ./gateway run dev",
+  "dev:github": "npm --prefix ./services/github run dev",
+
+  "dev": "concurrently -n AUTH,AI,TERMINAL,PROJECT,FILE \"npm run dev:auth\" \"npm run dev:ai\" \"npm run dev:terminal\" \"npm run dev:project\" \"npm run dev:file\""
+},
   "dependencies": {
     "express-http-proxy": "^2.1.2",
     "ioredis": "^6.0.0"
