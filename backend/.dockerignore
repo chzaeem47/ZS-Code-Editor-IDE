@@ -1,0 +1,27 @@
+# Dependencies
+node_modules/
+**/node_modules/
+
+# Git
+.git/
+**/.git/
+
+# Environment variables
+.env
+.env.*
+**/.env
+**/.env.*
+
+# Private credentials
+secrets/
+**/secrets/
+*.pem
+**/*.pem
+
+# Logs
+*.log
+
+# Build output
+dist/
+build/
+coverage/

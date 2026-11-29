@@ -1,6 +1,43 @@
+
 services:
   redis:
-    image: redis
+    image: redis:7-alpine
+    container_name: zs-redis
+    restart: unless-stopped
+
     ports:
-      - 6379:6379
-      
+      - "6379:6379"
+
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  github:
+    container_name: zs-github-service
+
+    build:
+      context: .
+      dockerfile: services/github/Dockerfile
+
+    restart: unless-stopped
+
+    env_file:
+      - ./services/github/.env
+
+    environment:
+      NODE_ENV: production
+      PORT: 3006
+      REDIS_URL: redis://redis:6379
+      GITHUB_PRIVATE_KEY_PATH: /run/secrets/zs-code.pem
+
+    ports:
+      - "3006:3006"
+
+    volumes:
+      - ./secrets/zs-code.pem:/run/secrets/zs-code.pem:ro
+
+    depends_on:
+      redis:
+        condition: service_healthy
