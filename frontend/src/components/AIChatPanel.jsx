@@ -1,5 +1,5 @@
-import { useEffect,useRef,useState } from "react";
-import { motion,AnimatePresence } from "framer-motion";
+import { useEffect, useRef, useState } from "react";
+import { motion, AnimatePresence } from "framer-motion";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import {
@@ -18,132 +18,124 @@ import logo from "../assets/zs-ai-metallic-logo.svg";
 import { GiSplitCross } from "react-icons/gi";
 import { getFileTree } from "../features/file";
 
-const getToolLabel=(tool,args={})=>{
-    const fileName=args?.name||args?.fileName||args?.path||args?.file||"";
-    switch(tool){
-        case "get_tree":return "Inspecting project";
-        case "get_file":return fileName?`Reading ${fileName}`:"Reading file";
-        case "create_file":return fileName?`Creating ${fileName}`:"Creating file";
-        case "update_file":return fileName?`Updating ${fileName}`:"Updating file";
-        case "delete_file":return fileName?`Deleting ${fileName}`:"Deleting file";
-        case "create_folder":return fileName?`Creating folder ${fileName}`:"Creating folder";
-        default:return tool?`Using ${tool.replace(/_/g," ")}`:"Working";
+const getToolLabel = (tool, args = {}) => {
+    const fileName = args?.name || args?.fileName || args?.path || args?.file || "";
+    switch (tool) {
+        case "get_tree": return "Inspecting project";
+        case "get_file": return fileName ? `Reading ${fileName}` : "Reading file";
+        case "create_file": return fileName ? `Creating ${fileName}` : "Creating file";
+        case "update_file": return fileName ? `Updating ${fileName}` : "Updating file";
+        case "delete_file": return fileName ? `Deleting ${fileName}` : "Deleting file";
+        case "create_folder": return fileName ? `Creating folder ${fileName}` : "Creating folder";
+        default: return tool ? `Using ${tool.replace(/_/g, " ")}` : "Working";
     }
 };
 
-const getOperationLabel=(eventType,data)=>{
-    const name=data?.file?.name||data?.folder?.name||data?.name||data?.fileName||"item";
-    switch(eventType){
-        case "file_created":return `✓ ${name} created`;
-        case "folder_created":return `✓ ${name} folder created`;
-        case "file_updated":return `✓ ${name} updated`;
-        case "file_deleted":return `✓ ${name} deleted`;
-        default:return null;
+const getOperationLabel = (eventType, data) => {
+    const name = data?.file?.name || data?.folder?.name || data?.name || data?.fileName || "item";
+    switch (eventType) {
+        case "file_created": return `✓ ${name} created`;
+        case "folder_created": return `✓ ${name} folder created`;
+        case "file_updated": return `✓ ${name} updated`;
+        case "file_deleted": return `✓ ${name} deleted`;
+        default: return null;
     }
 };
 
-const parseSSEFrame=frame=>{
-    const lines=frame.split(/\r?\n/);
-    let event="message";
-    let data="";
-    for(const line of lines){
-        if(line.startsWith("event:"))event=line.slice(6).trim();
-        if(line.startsWith("data:"))data+=line.slice(5).trim();
+const parseSSEFrame = frame => {
+    const lines = frame.split(/\r?\n/);
+    let event = "message";
+    let data = "";
+    for (const line of lines) {
+        if (line.startsWith("event:")) event = line.slice(6).trim();
+        if (line.startsWith("data:")) data += line.slice(5).trim();
     }
-    if(!data)return null;
-    try{
-        return {event,data:JSON.parse(data)};
-    }catch{
-        return {event,data:{content:data}};
+    if (!data) return null;
+    try {
+        return { event, data: JSON.parse(data) };
+    } catch {
+        return { event, data: { content: data } };
     }
 };
 
-const MarkdownMessage=({content,isDark})=>(
-    <div className={`max-w-none font-plex text-[13px] leading-relaxed break-words ${
-        isDark?"text-white/80":"text-slate-700"
-    }`}>
+const MarkdownMessage = ({ content, isDark }) => (
+    <div className={`max-w-none font-plex text-[13px] leading-relaxed break-words ${isDark ? "text-white/80" : "text-slate-700"
+        }`}>
         <ReactMarkdown
             remarkPlugins={[remarkGfm]}
             components={{
-                h1:({children})=>(
-                    <h1 className={`mb-2 mt-1 text-[16px] font-semibold tracking-tight ${
-                        isDark?"text-white":"text-slate-900"
-                    }`}>{children}</h1>
+                h1: ({ children }) => (
+                    <h1 className={`mb-2 mt-1 text-[16px] font-semibold tracking-tight ${isDark ? "text-white" : "text-slate-900"
+                        }`}>{children}</h1>
                 ),
-                h2:({children})=>(
-                    <h2 className={`mb-2 mt-3 text-[14px] font-semibold ${
-                        isDark?"text-white":"text-slate-900"
-                    }`}>{children}</h2>
+                h2: ({ children }) => (
+                    <h2 className={`mb-2 mt-3 text-[14px] font-semibold ${isDark ? "text-white" : "text-slate-900"
+                        }`}>{children}</h2>
                 ),
-                h3:({children})=>(
-                    <h3 className={`mb-1.5 mt-2 text-[13px] font-semibold ${
-                        isDark?"text-white/95":"text-slate-900"
-                    }`}>{children}</h3>
+                h3: ({ children }) => (
+                    <h3 className={`mb-1.5 mt-2 text-[13px] font-semibold ${isDark ? "text-white/95" : "text-slate-900"
+                        }`}>{children}</h3>
                 ),
-                p:({children})=><p className="mb-2 last:mb-0">{children}</p>,
-                strong:({children})=>(
-                    <strong className={isDark?"font-semibold text-white":"font-semibold text-slate-900"}>
+                p: ({ children }) => <p className="mb-2 last:mb-0">{children}</p>,
+                strong: ({ children }) => (
+                    <strong className={isDark ? "font-semibold text-white" : "font-semibold text-slate-900"}>
                         {children}
                     </strong>
                 ),
-                ul:({children})=><ul className="mb-2 ml-4 list-disc space-y-1">{children}</ul>,
-                ol:({children})=><ol className="mb-2 ml-4 list-decimal space-y-1">{children}</ol>,
-                li:({children})=><li>{children}</li>,
-                blockquote:({children})=>(
-                    <blockquote className={`my-2 border-l-2 pl-3 ${
-                        isDark?"border-white/20 text-white/55":"border-black/15 text-slate-500"
-                    }`}>{children}</blockquote>
+                ul: ({ children }) => <ul className="mb-2 ml-4 list-disc space-y-1">{children}</ul>,
+                ol: ({ children }) => <ol className="mb-2 ml-4 list-decimal space-y-1">{children}</ol>,
+                li: ({ children }) => <li>{children}</li>,
+                blockquote: ({ children }) => (
+                    <blockquote className={`my-2 border-l-2 pl-3 ${isDark ? "border-white/20 text-white/55" : "border-black/15 text-slate-500"
+                        }`}>{children}</blockquote>
                 ),
-                code:({inline,children})=>inline
-                    ?<code className={`rounded px-1 py-0.5 text-[12px] ${
-                        isDark?"bg-white/[0.08] text-white/90":"bg-black/[0.06] text-slate-800"
-                    }`}>{children}</code>
-                    :<code className="block overflow-x-auto rounded-xl bg-black/[0.08] p-3 text-[11px] leading-5">{children}</code>,
-                pre:({children})=>(
-                    <pre className={`my-2 overflow-x-auto rounded-xl border p-0 ${
-                        isDark?"border-white/[0.06] bg-black/30":"border-black/[0.06] bg-slate-950/[0.04]"
-                    }`}>{children}</pre>
+                code: ({ inline, children }) => inline
+                    ? <code className={`rounded px-1 py-0.5 text-[12px] ${isDark ? "bg-white/[0.08] text-white/90" : "bg-black/[0.06] text-slate-800"
+                        }`}>{children}</code>
+                    : <code className="block overflow-x-auto rounded-xl bg-black/[0.08] p-3 text-[11px] leading-5">{children}</code>,
+                pre: ({ children }) => (
+                    <pre className={`my-2 overflow-x-auto rounded-xl border p-0 ${isDark ? "border-white/[0.06] bg-black/30" : "border-black/[0.06] bg-slate-950/[0.04]"
+                        }`}>{children}</pre>
                 ),
-                hr:()=>(
-                    <hr className={`my-3 ${
-                        isDark?"border-white/[0.08]":"border-black/[0.08]"
-                    }`}/>
+                hr: () => (
+                    <hr className={`my-3 ${isDark ? "border-white/[0.08]" : "border-black/[0.08]"
+                        }`} />
                 ),
-                a:({href,children})=>(
+                a: ({ href, children }) => (
                     <a
                         href={href}
                         target="_blank"
                         rel="noreferrer"
-                        className={isDark?"text-sky-300 underline underline-offset-2":"text-blue-600 underline underline-offset-2"}
+                        className={isDark ? "text-sky-300 underline underline-offset-2" : "text-blue-600 underline underline-offset-2"}
                     >
                         {children}
                     </a>
                 )
             }}
         >
-            {content||""}
+            {content || ""}
         </ReactMarkdown>
     </div>
 );
 
-const AIChatPanel=({isOpen,onClose})=>{
-    const {isDark}=useTheme();
+const AIChatPanel = ({ isOpen, onClose }) => {
+    const { isDark } = useTheme();
 
-    const [currentProject,setCurrentProject]=useState(null);
-    const [input,setInput]=useState("");
-    const [messages,setMessages]=useState([]);
-    const [activities,setActivities]=useState([]);
-    const [finalResponse,setFinalResponse]=useState("");
-    const [isWorking,setIsWorking]=useState(false);
-    const [completed,setCompleted]=useState(false);
-    const [errorMessage,setErrorMessage]=useState("");
+    const [currentProject, setCurrentProject] = useState(null);
+    const [input, setInput] = useState("");
+    const [messages, setMessages] = useState([]);
+    const [activities, setActivities] = useState([]);
+    const [finalResponse, setFinalResponse] = useState("");
+    const [isWorking, setIsWorking] = useState(false);
+    const [completed, setCompleted] = useState(false);
+    const [errorMessage, setErrorMessage] = useState("");
 
-    const scrollRef=useRef(null);
-    const abortControllerRef=useRef(null);
+    const scrollRef = useRef(null);
+    const abortControllerRef = useRef(null);
 
-    useEffect(()=>{
-        const handleOpenProject=event=>{
-            setCurrentProject(event.detail||null);
+    useEffect(() => {
+        const handleOpenProject = event => {
+            setCurrentProject(event.detail || null);
             setMessages([]);
             setActivities([]);
             setFinalResponse("");
@@ -151,54 +143,54 @@ const AIChatPanel=({isOpen,onClose})=>{
             setErrorMessage("");
         };
 
-        const handleDeletedProjects=event=>{
-            const ids=event.detail?.projectIds||[];
+        const handleDeletedProjects = event => {
+            const ids = event.detail?.projectIds || [];
 
-            setCurrentProject(previous=>{
-                if(!previous)return null;
-                return ids.includes(previous._id)?null:previous;
+            setCurrentProject(previous => {
+                if (!previous) return null;
+                return ids.includes(previous._id) ? null : previous;
             });
         };
 
-        window.addEventListener("zs-code-open-project",handleOpenProject);
-        window.addEventListener("zs-code-projects-deleted",handleDeletedProjects);
+        window.addEventListener("zs-code-open-project", handleOpenProject);
+        window.addEventListener("zs-code-projects-deleted", handleDeletedProjects);
 
-        return()=>{
-            window.removeEventListener("zs-code-open-project",handleOpenProject);
-            window.removeEventListener("zs-code-projects-deleted",handleDeletedProjects);
+        return () => {
+            window.removeEventListener("zs-code-open-project", handleOpenProject);
+            window.removeEventListener("zs-code-projects-deleted", handleDeletedProjects);
         };
-    },[]);
+    }, []);
 
-    useEffect(()=>{
-        if(!scrollRef.current)return;
-        requestAnimationFrame(()=>{
-            if(scrollRef.current){
-                scrollRef.current.scrollTop=scrollRef.current.scrollHeight;
+    useEffect(() => {
+        if (!scrollRef.current) return;
+        requestAnimationFrame(() => {
+            if (scrollRef.current) {
+                scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
             }
         });
-    },[messages,activities,finalResponse,isWorking,completed]);
+    }, [messages, activities, finalResponse, isWorking, completed]);
 
-    useEffect(()=>{
-        return()=>abortControllerRef.current?.abort();
-    },[]);
+    useEffect(() => {
+        return () => abortControllerRef.current?.abort();
+    }, []);
 
-    const addActivity=activity=>{
-        setActivities(previous=>[
+    const addActivity = activity => {
+        setActivities(previous => [
             ...previous,
             {
-                id:`${Date.now()}-${Math.random()}`,
+                id: `${Date.now()}-${Math.random()}`,
                 ...activity
             }
         ]);
     };
 
-    const completeToolActivity=tool=>{
-        setActivities(previous=>{
-            const next=[...previous];
+    const completeToolActivity = tool => {
+        setActivities(previous => {
+            const next = [...previous];
 
-            for(let i=next.length-1;i>=0;i--){
-                if(next[i].tool===tool&&next[i].status==="working"){
-                    next[i]={...next[i],status:"completed"};
+            for (let i = next.length - 1; i >= 0; i--) {
+                if (next[i].tool === tool && next[i].status === "working") {
+                    next[i] = { ...next[i], status: "completed" };
                     break;
                 }
             }
@@ -207,33 +199,33 @@ const AIChatPanel=({isOpen,onClose})=>{
         });
     };
 
-    const notifyFileTreeChanged=(eventType,data)=>{
-        const detail={
-            projectId:currentProject?._id||null,
+    const notifyFileTreeChanged = (eventType, data) => {
+        const detail = {
+            projectId: currentProject?._id || null,
             eventType,
             ...data
         };
 
         window.dispatchEvent(
-            new CustomEvent("zs-code-file-tree-changed",{detail})
+            new CustomEvent("zs-code-file-tree-changed", { detail })
         );
 
         window.dispatchEvent(
-            new CustomEvent("zs-code-preview-changed",{detail})
+            new CustomEvent("zs-code-preview-changed", { detail })
         );
     };
 
-    const handleSSEEvent=(eventType,data)=>{
-        if(eventType==="start"){
+    const handleSSEEvent = (eventType, data) => {
+        if (eventType === "start") {
             setIsWorking(true);
             setCompleted(false);
             setFinalResponse("");
             setErrorMessage("");
 
             window.dispatchEvent(
-                new CustomEvent("zs-code-ai-run-started",{
-                    detail:{
-                        projectId:currentProject?._id||null
+                new CustomEvent("zs-code-ai-run-started", {
+                    detail: {
+                        projectId: currentProject?._id || null
                     }
                 })
             );
@@ -241,31 +233,31 @@ const AIChatPanel=({isOpen,onClose})=>{
             return;
         }
 
-        if(eventType==="tool_start"){
-            const tool=data?.tool||"unknown";
-            const args=data?.args||{};
+        if (eventType === "tool_start") {
+            const tool = data?.tool || "unknown";
+            const args = data?.args || {};
 
             addActivity({
-                type:"tool",
+                type: "tool",
                 tool,
                 args,
-                label:getToolLabel(tool,args),
-                status:"working"
+                label: getToolLabel(tool, args),
+                status: "working"
             });
 
             return;
         }
 
-        if(eventType==="message"){
-            const content=data?.content;
-            if(!content)return;
+        if (eventType === "message") {
+            const content = data?.content;
+            if (!content) return;
 
-            setMessages(previous=>{
-                const last=previous[previous.length-1];
+            setMessages(previous => {
+                const last = previous[previous.length - 1];
 
-                if(last?.role==="assistant"&&last?.streaming){
+                if (last?.role === "assistant" && last?.streaming) {
                     return [
-                        ...previous.slice(0,-1),
+                        ...previous.slice(0, -1),
                         {
                             ...last,
                             content
@@ -276,9 +268,9 @@ const AIChatPanel=({isOpen,onClose})=>{
                 return [
                     ...previous,
                     {
-                        role:"assistant",
+                        role: "assistant",
                         content,
-                        streaming:true
+                        streaming: true
                     }
                 ];
             });
@@ -286,70 +278,70 @@ const AIChatPanel=({isOpen,onClose})=>{
             return;
         }
 
-        if(
-            eventType==="file_created"||
-            eventType==="folder_created"||
-            eventType==="file_updated"||
-            eventType==="file_deleted"
-        ){
-            const operationLabel=getOperationLabel(eventType,data);
+        if (
+            eventType === "file_created" ||
+            eventType === "folder_created" ||
+            eventType === "file_updated" ||
+            eventType === "file_deleted"
+        ) {
+            const operationLabel = getOperationLabel(eventType, data);
 
-            if(operationLabel){
+            if (operationLabel) {
                 addActivity({
-                    type:"file",
+                    type: "file",
                     eventType,
-                    label:operationLabel,
-                    status:"completed",
+                    label: operationLabel,
+                    status: "completed",
                     data
                 });
             }
 
-            if(eventType==="file_created")completeToolActivity("create_file");
-            if(eventType==="folder_created")completeToolActivity("create_folder");
-            if(eventType==="file_updated")completeToolActivity("update_file");
-            if(eventType==="file_deleted")completeToolActivity("delete_file");
+            if (eventType === "file_created") completeToolActivity("create_file");
+            if (eventType === "folder_created") completeToolActivity("create_folder");
+            if (eventType === "file_updated") completeToolActivity("update_file");
+            if (eventType === "file_deleted") completeToolActivity("delete_file");
 
-            notifyFileTreeChanged(eventType,data);
+            notifyFileTreeChanged(eventType, data);
             return;
         }
 
-        if(eventType==="tool_result")return;
+        if (eventType === "tool_result") return;
 
-        if(eventType==="done"){
-            setActivities(previous=>
-                previous.map(activity=>
-                    activity.status==="working"
-                        ?{...activity,status:"completed"}
-                        :activity
+        if (eventType === "done") {
+            setActivities(previous =>
+                previous.map(activity =>
+                    activity.status === "working"
+                        ? { ...activity, status: "completed" }
+                        : activity
                 )
             );
 
-            setMessages(previous=>{
-                const next=[...previous];
-                const last=next[next.length-1];
+            setMessages(previous => {
+                const next = [...previous];
+                const last = next[next.length - 1];
 
-                if(last?.streaming){
-                    next[next.length-1]={
+                if (last?.streaming) {
+                    next[next.length - 1] = {
                         ...last,
-                        streaming:false
+                        streaming: false
                     };
                 }
 
                 return next;
             });
 
-            if(data?.message){
+            if (data?.message) {
                 setFinalResponse(data.message);
 
-                setMessages(previous=>{
-                    const last=previous[previous.length-1];
+                setMessages(previous => {
+                    const last = previous[previous.length - 1];
 
-                    if(
-                        last?.role==="assistant"&&
-                        last.streaming&&
-                        last.content===data.message
-                    ){
-                        return previous.slice(0,-1);
+                    if (
+                        last?.role === "assistant" &&
+                        last.streaming &&
+                        last.content === data.message
+                    ) {
+                        return previous.slice(0, -1);
                     }
 
                     return previous;
@@ -357,9 +349,9 @@ const AIChatPanel=({isOpen,onClose})=>{
             }
 
             addActivity({
-                type:"done",
-                label:"✓ Project completed",
-                status:"completed"
+                type: "done",
+                label: "✓ Project completed",
+                status: "completed"
             });
 
             setCompleted(true);
@@ -367,18 +359,18 @@ const AIChatPanel=({isOpen,onClose})=>{
             return;
         }
 
-        if(eventType==="error"){
-            const message=
-                data?.message||
+        if (eventType === "error") {
+            const message =
+                data?.message ||
                 "The AI agent encountered an error.";
 
             setErrorMessage(message);
 
-            setActivities(previous=>
-                previous.map(activity=>
-                    activity.status==="working"
-                        ?{...activity,status:"error"}
-                        :activity
+            setActivities(previous =>
+                previous.map(activity =>
+                    activity.status === "working"
+                        ? { ...activity, status: "error" }
+                        : activity
                 )
             );
 
@@ -386,24 +378,24 @@ const AIChatPanel=({isOpen,onClose})=>{
         }
     };
 
-    const handleSend=async()=>{
-        const cleanMessage=input.trim();
+    const handleSend = async () => {
+        const cleanMessage = input.trim();
 
-        if(!cleanMessage||isWorking)return;
+        if (!cleanMessage || isWorking) return;
 
-        if(!currentProject?._id){
+        if (!currentProject?._id) {
             setErrorMessage(
                 "Please open a project before asking ZS Code to work."
             );
             return;
         }
 
-        const userMessage={
-            role:"user",
-            content:cleanMessage
+        const userMessage = {
+            role: "user",
+            content: cleanMessage
         };
 
-        setMessages(previous=>[
+        setMessages(previous => [
             ...previous,
             userMessage
         ]);
@@ -415,137 +407,137 @@ const AIChatPanel=({isOpen,onClose})=>{
         setErrorMessage("");
         setIsWorking(true);
 
-        const history=messages
-            .filter(message=>
-                message.role==="user"||
-                message.role==="assistant"
+        const history = messages
+            .filter(message =>
+                message.role === "user" ||
+                message.role === "assistant"
             )
-            .map(message=>({
-                role:message.role,
-                content:message.content
+            .map(message => ({
+                role: message.role,
+                content: message.content
             }));
 
-        let projectContext=null;
+        let projectContext = null;
 
-        try{
-            const tree=await getFileTree(currentProject._id);
+        try {
+            const tree = await getFileTree(currentProject._id);
 
-            const compact=nodes=>nodes.map(node=>({
-                _id:node._id||node.id,
-                parentId:node.parentId??null,
-                name:node.name,
-                type:node.type,
-                language:node.language,
-                extension:node.extension,
-                children:compact(node.children||[])
+            const compact = nodes => nodes.map(node => ({
+                _id: node._id || node.id,
+                parentId: node.parentId ?? null,
+                name: node.name,
+                type: node.type,
+                language: node.language,
+                extension: node.extension,
+                children: compact(node.children || [])
             }));
 
-            const compactTree=compact(
-                Array.isArray(tree)?tree:[]
+            const compactTree = compact(
+                Array.isArray(tree) ? tree : []
             );
 
-            const root=
+            const root =
                 compactTree.find(
-                    node=>
-                        node.type==="folder"&&
-                        node.parentId==null
-                )||
-                compactTree[0]||
+                    node =>
+                        node.type === "folder" &&
+                        node.parentId == null
+                ) ||
+                compactTree[0] ||
                 null;
 
-            const flatten=nodes=>
-                nodes.flatMap(node=>[
+            const flatten = nodes =>
+                nodes.flatMap(node => [
                     node,
                     ...(node.children?.length
-                        ?flatten(node.children)
-                        :[])
+                        ? flatten(node.children)
+                        : [])
                 ]);
 
-            const flat=flatten(compactTree);
+            const flat = flatten(compactTree);
 
-            projectContext={
-                rootFolderId:root?._id||currentProject._id,
+            projectContext = {
+                rootFolderId: root?._id || currentProject._id,
                 rootFolderName:
-                    root?.name||
-                    currentProject.name||
+                    root?.name ||
+                    currentProject.name ||
                     "Project",
-                hasFiles:flat.some(node=>node.type==="file"),
-                files:flat
-                    .filter(node=>node.type==="file")
-                    .map(file=>({
-                        _id:file._id,
-                        parentId:file.parentId,
-                        name:file.name,
-                        language:file.language,
-                        extension:file.extension
+                hasFiles: flat.some(node => node.type === "file"),
+                files: flat
+                    .filter(node => node.type === "file")
+                    .map(file => ({
+                        _id: file._id,
+                        parentId: file.parentId,
+                        name: file.name,
+                        language: file.language,
+                        extension: file.extension
                     }))
             };
-        }catch(contextError){
+        } catch (contextError) {
             console.warn(
                 "Unable to build AI project context:",
                 contextError
             );
         }
 
-        abortControllerRef.current=new AbortController();
+        abortControllerRef.current = new AbortController();
 
-        try{
-            const response=await fetch(
+        try {
+            const response = await fetch(
                 `${import.meta.env.VITE_API_URL}/api/ai/chat`,
                 {
-                    method:"POST",
-                    credentials:"include",
-                    headers:{
-                        "Content-Type":"application/json"
+                    method: "POST",
+                    credentials: "include",
+                    headers: {
+                        "Content-Type": "application/json"
                     },
-                    body:JSON.stringify({
-                        projectId:currentProject._id,
-                        message:cleanMessage,
+                    body: JSON.stringify({
+                        projectId: currentProject._id,
+                        message: cleanMessage,
                         history,
                         projectContext
                     }),
-                    signal:abortControllerRef.current.signal
+                    signal: abortControllerRef.current.signal
                 }
             );
 
-            if(!response.ok){
-                let message=
+            if (!response.ok) {
+                let message =
                     `AI request failed (${response.status})`;
 
-                try{
-                    const body=await response.json();
-                    message=body?.message||message;
-                }catch{}
+                try {
+                    const body = await response.json();
+                    message = body?.message || message;
+                } catch { }
 
                 throw new Error(message);
             }
 
-            if(!response.body){
+            if (!response.body) {
                 throw new Error(
                     "This browser does not support streaming responses."
                 );
             }
 
-            const reader=response.body.getReader();
-            const decoder=new TextDecoder("utf-8");
+            const reader = response.body.getReader();
+            const decoder = new TextDecoder("utf-8");
 
-            let buffer="";
+            let buffer = "";
 
-            while(true){
-                const {value,done}=await reader.read();
-                if(done)break;
+            while (true) {
+                const { value, done } = await reader.read();
+                if (done) break;
 
-                buffer+=decoder.decode(
+                buffer += decoder.decode(
                     value,
-                    {stream:true}
+                    { stream: true }
                 );
 
-                const frames=buffer.split(/\r?\n\r?\n/);
-                buffer=frames.pop()||"";
+                const frames = buffer.split(/\r?\n\r?\n/);
+                buffer = frames.pop() || "";
 
-                for(const frame of frames){
-                    const parsed=parseSSEFrame(frame);
-                    if(!parsed)continue;
+                for (const frame of frames) {
+                    const parsed = parseSSEFrame(frame);
+                    if (!parsed) continue;
 
                     handleSSEEvent(
                         parsed.event,
@@ -554,18 +546,18 @@ const AIChatPanel=({isOpen,onClose})=>{
                 }
             }
 
-            if(buffer.trim()){
-                const parsed=parseSSEFrame(buffer);
+            if (buffer.trim()) {
+                const parsed = parseSSEFrame(buffer);
 
-                if(parsed){
+                if (parsed) {
                     handleSSEEvent(
                         parsed.event,
                         parsed.data
                     );
                 }
             }
-        }catch(error){
-            if(error?.name==="AbortError")return;
+        } catch (error) {
+            if (error?.name === "AbortError") return;
 
             console.error(
                 "AI streaming error:",
@@ -573,7 +565,7 @@ const AIChatPanel=({isOpen,onClose})=>{
             );
 
             setErrorMessage(
-                error?.message||
+                error?.message ||
                 "Unable to connect to ZS Code."
             );
 
@@ -581,35 +573,46 @@ const AIChatPanel=({isOpen,onClose})=>{
         }
     };
 
-    const handleKeyDown=event=>{
-        if(event.key==="Enter"){
+    const handleKeyDown = event => {
+        if (event.key === "Enter") {
             event.preventDefault();
             handleSend();
         }
     };
 
-    return(
+    const handleInputChange = (event) => {
+        setInput(event.target.value);
+
+        event.target.style.height = "auto";
+
+        const maxHeight = 8 * 24;
+
+        event.target.style.height = `${Math.min(
+            event.target.scrollHeight,
+            maxHeight
+        )}px`;
+    };
+
+    return (
         <AnimatePresence>
-            {isOpen&&(
+            {isOpen && (
                 <motion.aside
-                    initial={{x:"100%"}}
-                    animate={{x:0}}
-                    exit={{x:"100%"}}
+                    initial={{ x: "100%" }}
+                    animate={{ x: 0 }}
+                    exit={{ x: "100%" }}
                     transition={{
-                        type:"spring",
-                        stiffness:320,
-                        damping:32
+                        type: "spring",
+                        stiffness: 320,
+                        damping: 32
                     }}
-                    className={`fixed right-0 top-[50px] z-[45] flex h-[calc(100vh-50px)] w-[390px] max-w-[92vw] flex-col overflow-hidden border-l ${
-                        isDark
-                            ?"border-white/[0.08] bg-[#181818]"
-                            :"border-black/[0.08] bg-[#f8f8f8]"
-                    }`}
+                    className={`fixed right-0 top-[50px] z-[45] flex h-[calc(100vh-50px)] w-[390px] max-w-[92vw] flex-col overflow-hidden border-l ${isDark
+                        ? "border-white/[0.08] bg-[#181818]"
+                        : "border-black/[0.08] bg-[#f8f8f8]"
+                        }`}
                 >
                     <header className="flex h-12 shrink-0 items-center justify-between px-3">
-                        <div className={`font-plex text-[12px] tracking-wide ${
-                            isDark?"text-white/45":"text-slate-400"
-                        }`}>
+                        <div className={`font-plex text-[12px] tracking-wide ${isDark ? "text-white/45" : "text-slate-400"
+                            }`}>
                             ZS Code Agent
                         </div>
 
@@ -619,7 +622,7 @@ const AIChatPanel=({isOpen,onClose})=>{
                             aria-label="Close AI chat"
                             className="flex h-8 w-8 items-center justify-center rounded-md"
                         >
-                            <GiSplitCross className="text-[18px] transition-transform duration-200 hover:scale-115 hover:text-red-500"/>
+                            <GiSplitCross className="text-[18px] transition-transform duration-200 hover:scale-115 hover:text-red-500" />
                         </button>
                     </header>
 
@@ -627,9 +630,9 @@ const AIChatPanel=({isOpen,onClose})=>{
                         ref={scrollRef}
                         className="ai-chat-scroll min-h-0 flex-1 overflow-y-auto px-4 pb-4"
                     >
-                        {messages.length===0&&
-                            activities.length===0&&
-                            !finalResponse&&(
+                        {messages.length === 0 &&
+                            activities.length === 0 &&
+                            !finalResponse && (
                                 <div className="flex h-full min-h-[350px] flex-col items-center justify-center">
                                     <div className="relative h-[220px] w-[220px]">
                                         <MetallicPaint
@@ -657,41 +660,38 @@ const AIChatPanel=({isOpen,onClose})=>{
                                         />
                                     </div>
 
-                                    <p className={`mt-2 font-plex text-[12px] ${
-                                        isDark?"text-white/30":"text-slate-400"
-                                    }`}>
+                                    <p className={`mt-2 font-plex text-[12px] ${isDark ? "text-white/30" : "text-slate-400"
+                                        }`}>
                                         Ask ZS Code to build something
                                     </p>
                                 </div>
                             )}
 
                         <div className="space-y-3 pt-2">
-                            {messages.map((message,index)=>{
-                                const isUser=message.role==="user";
+                            {messages.map((message, index) => {
+                                const isUser = message.role === "user";
 
-                                return(
+                                return (
                                     <div
                                         key={`${index}-${message.role}`}
-                                        className={`flex ${
-                                            isUser
-                                                ?"justify-end"
-                                                :"justify-start"
-                                        }`}
+                                        className={`flex ${isUser
+                                            ? "justify-end"
+                                            : "justify-start"
+                                            }`}
                                     >
-                                        <div className={`max-w-[90%] rounded-2xl px-3 py-2 font-plex text-[13px] leading-relaxed ${
-                                            isUser
-                                                ?isDark
-                                                    ?"bg-white/[0.10] text-white"
-                                                    :"bg-black/[0.07] text-slate-900"
-                                                :isDark
-                                                    ?"bg-[#232323] text-white/80"
-                                                    :"bg-white text-slate-700 shadow-sm"
-                                        }`}>
+                                        <div className={`max-w-[90%] rounded-2xl px-3 py-2 font-plex text-[13px] leading-relaxed ${isUser
+                                            ? isDark
+                                                ? "bg-white/[0.10] text-white"
+                                                : "bg-black/[0.07] text-slate-900"
+                                            : isDark
+                                                ? "bg-[#232323] text-white/80"
+                                                : "bg-white text-slate-700 shadow-sm"
+                                            }`}>
                                             {isUser
-                                                ?<div className="whitespace-pre-wrap break-words">
+                                                ? <div className="whitespace-pre-wrap break-words">
                                                     {message.content}
                                                 </div>
-                                                :<MarkdownMessage
+                                                : <MarkdownMessage
                                                     content={message.content}
                                                     isDark={isDark}
                                                 />
@@ -702,64 +702,59 @@ const AIChatPanel=({isOpen,onClose})=>{
                             })}
                         </div>
 
-                        {(isWorking||activities.length>0)&&(
-                            <div className={`mt-4 overflow-hidden rounded-2xl border ${
-                                isDark
-                                    ?"border-white/[0.07] bg-[#202020]"
-                                    :"border-black/[0.07] bg-white"
-                            }`}>
-                                {isWorking&&(
-                                    <div className={`flex items-center gap-2 border-b px-3 py-2.5 ${
-                                        isDark
-                                            ?"border-white/[0.06]"
-                                            :"border-black/[0.06]"
-                                    }`}>
-                                        <FaSpinner className="animate-spin text-[12px]"/>
-
-                                        <span className={`font-plex text-[12px] ${
-                                            isDark
-                                                ?"text-white/70"
-                                                :"text-slate-600"
+                        {(isWorking || activities.length > 0) && (
+                            <div className={`mt-4 overflow-hidden rounded-2xl border ${isDark
+                                ? "border-white/[0.07] bg-[#202020]"
+                                : "border-black/[0.07] bg-white"
+                                }`}>
+                                {isWorking && (
+                                    <div className={`flex items-center gap-2 border-b px-3 py-2.5 ${isDark
+                                        ? "border-white/[0.06]"
+                                        : "border-black/[0.06]"
                                         }`}>
+                                        <FaSpinner className="animate-spin text-[12px]" />
+
+                                        <span className={`font-plex text-[12px] ${isDark
+                                            ? "text-white/70"
+                                            : "text-slate-600"
+                                            }`}>
                                             AI is working...
                                         </span>
                                     </div>
                                 )}
 
                                 <div className="space-y-1.5 p-2">
-                                    {activities.map(activity=>(
+                                    {activities.map(activity => (
                                         <div
                                             key={activity.id}
-                                            className={`flex items-center gap-2 rounded-lg px-2 py-1.5 ${
-                                                isDark
-                                                    ?"bg-white/[0.025]"
-                                                    :"bg-black/[0.025]"
-                                            }`}
+                                            className={`flex items-center gap-2 rounded-lg px-2 py-1.5 ${isDark
+                                                ? "bg-white/[0.025]"
+                                                : "bg-black/[0.025]"
+                                                }`}
                                         >
                                             <div className="flex w-4 shrink-0 justify-center">
-                                                {activity.status==="working"
-                                                    ?<FaSpinner className="animate-spin text-[10px]"/>
-                                                    :activity.status==="error"
-                                                        ?<FaCircle className="text-[7px] text-red-400"/>
-                                                        :activity.type==="file"
-                                                            ?activity.eventType==="folder_created"
-                                                                ?<FaFolder className="text-[10px]"/>
-                                                                :<FaFile className="text-[10px]"/>
-                                                            :activity.type==="done"
-                                                                ?<FaCheck className="text-[10px]"/>
-                                                                :<FaWrench className="text-[10px]"/>
+                                                {activity.status === "working"
+                                                    ? <FaSpinner className="animate-spin text-[10px]" />
+                                                    : activity.status === "error"
+                                                        ? <FaCircle className="text-[7px] text-red-400" />
+                                                        : activity.type === "file"
+                                                            ? activity.eventType === "folder_created"
+                                                                ? <FaFolder className="text-[10px]" />
+                                                                : <FaFile className="text-[10px]" />
+                                                            : activity.type === "done"
+                                                                ? <FaCheck className="text-[10px]" />
+                                                                : <FaWrench className="text-[10px]" />
                                                 }
                                             </div>
 
-                                            <span className={`min-w-0 truncate font-plex text-[11px] ${
-                                                activity.status==="working"
-                                                    ?isDark
-                                                        ?"text-white/70"
-                                                        :"text-slate-600"
-                                                    :isDark
-                                                        ?"text-white/45"
-                                                        :"text-slate-400"
-                                            }`}>
+                                            <span className={`min-w-0 truncate font-plex text-[11px] ${activity.status === "working"
+                                                ? isDark
+                                                    ? "text-white/70"
+                                                    : "text-slate-600"
+                                                : isDark
+                                                    ? "text-white/45"
+                                                    : "text-slate-400"
+                                                }`}>
                                                 {activity.label}
                                             </span>
                                         </div>
@@ -768,23 +763,21 @@ const AIChatPanel=({isOpen,onClose})=>{
                             </div>
                         )}
 
-                        {completed&&!errorMessage&&(
-                            <div className={`mt-3 flex items-center gap-2 rounded-xl border px-3 py-2 font-plex text-[11px] ${
-                                isDark
-                                    ?"border-emerald-400/15 bg-emerald-400/[0.05] text-emerald-300"
-                                    :"border-emerald-300 bg-emerald-50 text-emerald-600"
-                            }`}>
-                                <FaCheck className="text-[10px]"/>
+                        {completed && !errorMessage && (
+                            <div className={`mt-3 flex items-center gap-2 rounded-xl border px-3 py-2 font-plex text-[11px] ${isDark
+                                ? "border-emerald-400/15 bg-emerald-400/[0.05] text-emerald-300"
+                                : "border-emerald-300 bg-emerald-50 text-emerald-600"
+                                }`}>
+                                <FaCheck className="text-[10px]" />
                                 <span>Command completed successfully.</span>
                             </div>
                         )}
 
-                        {finalResponse&&(
-                            <div className={`mt-3 rounded-2xl px-3 py-3 ${
-                                isDark
-                                    ?"bg-[#232323] text-white/80"
-                                    :"bg-white text-slate-700 shadow-sm"
-                            }`}>
+                        {finalResponse && (
+                            <div className={`mt-3 rounded-2xl px-3 py-3 ${isDark
+                                ? "bg-[#232323] text-white/80"
+                                : "bg-white text-slate-700 shadow-sm"
+                                }`}>
                                 <MarkdownMessage
                                     content={finalResponse}
                                     isDark={isDark}
@@ -792,69 +785,65 @@ const AIChatPanel=({isOpen,onClose})=>{
                             </div>
                         )}
 
-                        {errorMessage&&(
-                            <div className={`mt-3 rounded-xl border px-3 py-2 font-plex text-[11px] ${
-                                isDark
-                                    ?"border-red-400/20 bg-red-400/[0.06] text-red-300"
-                                    :"border-red-300 bg-red-50 text-red-600"
-                            }`}>
+                        {errorMessage && (
+                            <div className={`mt-3 rounded-xl border px-3 py-2 font-plex text-[11px] ${isDark
+                                ? "border-red-400/20 bg-red-400/[0.06] text-red-300"
+                                : "border-red-300 bg-red-50 text-red-600"
+                                }`}>
                                 {errorMessage}
                             </div>
                         )}
                     </div>
 
                     <div className="shrink-0 px-4 pb-4 pt-3">
-                        <div className={`relative flex min-h-[52px] items-center rounded-2xl border px-4 transition-all duration-200 ${
-                            isDark
-                                ?"border-white/[0.09] bg-[#2d2a2a]"
-                                :"border-black/[0.09] bg-white"
-                        }`}>
-                            <input
-                                type="text"
+                        <div className={`relative flex min-h-[52px] items-center rounded-2xl border px-4 transition-all duration-200 ${isDark
+                            ? "border-white/[0.09] bg-[#2d2a2a]"
+                            : "border-black/[0.09] bg-white"
+                            }`}>
+                            <textarea
+                                rows={1}
                                 value={input}
-                                onChange={event=>setInput(event.target.value)}
+                                onChange={handleInputChange}
                                 onKeyDown={handleKeyDown}
                                 disabled={isWorking}
                                 placeholder={
                                     currentProject
-                                        ?"Ask ZS Code..."
-                                        :"Open a project first..."
+                                        ? "Ask ZS Code..."
+                                        : "Open a project first..."
                                 }
-                                className={`min-w-0 flex-1 bg-transparent pr-10 font-plex text-[14px] outline-none ${
-                                    isDark
-                                        ?"text-white placeholder:text-white/30"
-                                        :"text-slate-900 placeholder:text-slate-400"
-                                } ${
-                                    isWorking
-                                        ?"cursor-not-allowed opacity-50"
-                                        :""
-                                }`}
+                                className={`ai-chat-input min-w-0 flex-1 resize-none overflow-y-auto bg-transparent pr-10 font-plex text-[14px] leading-6 outline-none ${isDark
+                                        ? "text-white placeholder:text-white/30"
+                                        : "text-slate-900 placeholder:text-slate-400"
+                                    } ${isWorking ? "cursor-not-allowed opacity-50" : ""
+                                    }`}
+                                style={{
+                                    maxHeight: "192px",
+                                }}
                             />
 
                             <button
                                 type="button"
                                 onClick={handleSend}
                                 disabled={
-                                    !input.trim()||
-                                    isWorking||
+                                    !input.trim() ||
+                                    isWorking ||
                                     !currentProject?._id
                                 }
                                 aria-label="Send message"
-                                className={`absolute right-2 flex h-8 w-8 items-center justify-center rounded-xl transition-all ${
-                                    !input.trim()||
-                                    isWorking||
+                                className={`absolute right-2 bottom-2.5 flex h-8 w-8 items-center justify-center rounded-xl transition-all ${!input.trim() ||
+                                    isWorking ||
                                     !currentProject?._id
-                                        ?isDark
-                                            ?"bg-white/[0.06] text-white/20"
-                                            :"bg-black/[0.05] text-slate-300"
-                                        :isDark
-                                            ?"bg-white text-black hover:bg-white/90"
-                                            :"bg-black text-white hover:bg-black/85"
-                                }`}
+                                    ? isDark
+                                        ? "bg-white/[0.06] text-white/20"
+                                        : "bg-black/[0.05] text-slate-300"
+                                    : isDark
+                                        ? "bg-white text-black hover:bg-white/90"
+                                        : "bg-black text-white hover:bg-black/85"
+                                    }`}
                             >
                                 {isWorking
-                                    ?<FaSpinner className="animate-spin text-[11px]"/>
-                                    :<FaArrowUp className="text-[12px]"/>
+                                    ? <FaSpinner className="animate-spin text-[11px]" />
+                                    : <FaArrowUp className="text-[12px]" />
                                 }
                             </button>
                         </div>
