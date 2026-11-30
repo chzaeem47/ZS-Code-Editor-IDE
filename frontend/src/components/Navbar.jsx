@@ -20,6 +20,7 @@ import AIChatPanel from "./AIChatPanel";
 import Terminal from "./Terminal";
 import DocumentPopup from "./DocumentPopup";
 import { GrDocumentUser } from "react-icons/gr";
+import { IoLogoGithub } from "react-icons/io";
 
 
 const Navbar = () => {
@@ -890,6 +891,16 @@ const Navbar = () => {
                             >
                                 <GrDocumentUser className="text-[18px]" />
                             </button>
+
+                            <div className="p-[1.5px] rounded-md bg-gradient-to-r from-pink-500 via-white via-emerald-800 via-yellow-400 via-white to-blue-500
+                            hover:scale-103 transition-all duration-300">
+                                <button
+                                    className="gorup relative flex items-center gap-1.5 h-8 rounded-[5px] px-3 bg-[#151515] text-white font-plex font-medium"
+                                >
+                                    Connect GitHub
+                                    <IoLogoGithub size={20}></IoLogoGithub>
+                                </button>
+                            </div>
                         </div>
                     </div>
 
