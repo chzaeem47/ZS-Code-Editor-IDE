@@ -27,6 +27,7 @@ const getToolLabel = (tool, args = {}) => {
         case "update_file": return fileName ? `Updating ${fileName}` : "Updating file";
         case "delete_file": return fileName ? `Deleting ${fileName}` : "Deleting file";
         case "create_folder": return fileName ? `Creating folder ${fileName}` : "Creating folder";
+        case "web_search": return "Searching the web";
         default: return tool ? `Using ${tool.replace(/_/g, " ")}` : "Working";
     }
 };
@@ -123,12 +124,45 @@ const AIChatPanel = ({ isOpen, onClose }) => {
 
     const [currentProject, setCurrentProject] = useState(null);
     const [input, setInput] = useState("");
-    const [messages, setMessages] = useState([]);
     const [activities, setActivities] = useState([]);
     const [finalResponse, setFinalResponse] = useState("");
     const [isWorking, setIsWorking] = useState(false);
     const [completed, setCompleted] = useState(false);
     const [errorMessage, setErrorMessage] = useState("");
+    const [mode, setMode] = useState("agent");
+
+    const [messagesByMode, setMessagesByMode] = useState({
+        ask: [],
+        agent: []
+    });
+
+    const messages = messagesByMode[mode] || [];
+
+    const setMessages = (updater) => {
+        setMessagesByMode(previous => {
+            const currentMessages = previous[mode] || [];
+
+            const nextMessages =
+                typeof updater === "function"
+                    ? updater(currentMessages)
+                    : updater;
+
+            return {
+                ...previous,
+                [mode]: nextMessages
+            };
+        });
+    };
+
+    const handleModeChange = (nextMode) => {
+        if (isWorking || mode === nextMode) return;
+
+        setMode(nextMode);
+        setActivities([]);
+        setFinalResponse("");
+        setCompleted(false);
+        setErrorMessage("");
+    };
 
     const scrollRef = useRef(null);
     const abortControllerRef = useRef(null);
@@ -136,7 +170,10 @@ const AIChatPanel = ({ isOpen, onClose }) => {
     useEffect(() => {
         const handleOpenProject = event => {
             setCurrentProject(event.detail || null);
-            setMessages([]);
+            setMessagesByMode({
+                ask: [],
+                agent: []
+            });
             setActivities([]);
             setFinalResponse("");
             setCompleted(false);
@@ -222,13 +259,15 @@ const AIChatPanel = ({ isOpen, onClose }) => {
             setFinalResponse("");
             setErrorMessage("");
 
-            window.dispatchEvent(
-                new CustomEvent("zs-code-ai-run-started", {
-                    detail: {
-                        projectId: currentProject?._id || null
-                    }
-                })
-            );
+            if (mode === "agent") {
+                window.dispatchEvent(
+                    new CustomEvent("zs-code-ai-run-started", {
+                        detail: {
+                            projectId: currentProject?._id || null
+                        }
+                    })
+                );
+            }
 
             return;
         }
@@ -308,6 +347,7 @@ const AIChatPanel = ({ isOpen, onClose }) => {
         if (eventType === "tool_result") return;
 
         if (eventType === "done") {
+
             setActivities(previous =>
                 previous.map(activity =>
                     activity.status === "working"
@@ -316,46 +356,52 @@ const AIChatPanel = ({ isOpen, onClose }) => {
                 )
             );
 
+            const finalContent =
+                typeof data?.message === "string" &&
+                    data.message !== "done"
+                    ? data.message
+                    : "";
+
+            // Keep exactly one final assistant message in the conversation.
             setMessages(previous => {
                 const next = [...previous];
                 const last = next[next.length - 1];
 
-                if (last?.streaming) {
+                if (last?.role === "assistant") {
                     next[next.length - 1] = {
                         ...last,
+                        content: finalContent || last.content,
                         streaming: false
                     };
+
+                    return next;
+                }
+
+                if (finalContent) {
+                    return [
+                        ...next,
+                        {
+                            role: "assistant",
+                            content: finalContent,
+                            streaming: false
+                        }
+                    ];
                 }
 
                 return next;
             });
 
-            if (data?.message) {
-                setFinalResponse(data.message);
-
-                setMessages(previous => {
-                    const last = previous[previous.length - 1];
-
-                    if (
-                        last?.role === "assistant" &&
-                        last.streaming &&
-                        last.content === data.message
-                    ) {
-                        return previous.slice(0, -1);
-                    }
-
-                    return previous;
-                });
-            }
-
             addActivity({
                 type: "done",
-                label: "✓ Project completed",
+                label: mode === "ask"
+                    ? "✓ Answer ready"
+                    : "✓ Project completed",
                 status: "completed"
             });
 
             setCompleted(true);
             setIsWorking(false);
+
             return;
         }
 
@@ -383,9 +429,9 @@ const AIChatPanel = ({ isOpen, onClose }) => {
 
         if (!cleanMessage || isWorking) return;
 
-        if (!currentProject?._id) {
+        if (mode === "agent" && !currentProject?._id) {
             setErrorMessage(
-                "Please open a project before asking ZS Code to work."
+                "Please open a project before using Agent mode."
             );
             return;
         }
@@ -419,64 +465,66 @@ const AIChatPanel = ({ isOpen, onClose }) => {
 
         let projectContext = null;
 
-        try {
-            const tree = await getFileTree(currentProject._id);
+        if (mode === "agent") {
+            try {
+                const tree = await getFileTree(currentProject._id);
 
-            const compact = nodes => nodes.map(node => ({
-                _id: node._id || node.id,
-                parentId: node.parentId ?? null,
-                name: node.name,
-                type: node.type,
-                language: node.language,
-                extension: node.extension,
-                children: compact(node.children || [])
-            }));
+                const compact = nodes => nodes.map(node => ({
+                    _id: node._id || node.id,
+                    parentId: node.parentId ?? null,
+                    name: node.name,
+                    type: node.type,
+                    language: node.language,
+                    extension: node.extension,
+                    children: compact(node.children || [])
+                }));
 
-            const compactTree = compact(
-                Array.isArray(tree) ? tree : []
-            );
+                const compactTree = compact(
+                    Array.isArray(tree) ? tree : []
+                );
 
-            const root =
-                compactTree.find(
-                    node =>
-                        node.type === "folder" &&
-                        node.parentId == null
-                ) ||
-                compactTree[0] ||
-                null;
+                const root =
+                    compactTree.find(
+                        node =>
+                            node.type === "folder" &&
+                            node.parentId == null
+                    ) ||
+                    compactTree[0] ||
+                    null;
 
-            const flatten = nodes =>
-                nodes.flatMap(node => [
-                    node,
-                    ...(node.children?.length
-                        ? flatten(node.children)
-                        : [])
-                ]);
+                const flatten = nodes =>
+                    nodes.flatMap(node => [
+                        node,
+                        ...(node.children?.length
+                            ? flatten(node.children)
+                            : [])
+                    ]);
 
-            const flat = flatten(compactTree);
+                const flat = flatten(compactTree);
 
-            projectContext = {
-                rootFolderId: root?._id || currentProject._id,
-                rootFolderName:
-                    root?.name ||
-                    currentProject.name ||
-                    "Project",
-                hasFiles: flat.some(node => node.type === "file"),
-                files: flat
-                    .filter(node => node.type === "file")
-                    .map(file => ({
-                        _id: file._id,
-                        parentId: file.parentId,
-                        name: file.name,
-                        language: file.language,
-                        extension: file.extension
-                    }))
-            };
-        } catch (contextError) {
-            console.warn(
-                "Unable to build AI project context:",
-                contextError
-            );
+                projectContext = {
+                    rootFolderId: root?._id || currentProject._id,
+                    rootFolderName:
+                        root?.name ||
+                        currentProject.name ||
+                        "Project",
+                    hasFiles: flat.some(node => node.type === "file"),
+                    files: flat
+                        .filter(node => node.type === "file")
+                        .map(file => ({
+                            _id: file._id,
+                            parentId: file.parentId,
+                            name: file.name,
+                            language: file.language,
+                            extension: file.extension
+                        }))
+                };
+            } catch (contextError) {
+                console.warn(
+                    "Unable to build AI project context:",
+                    contextError
+                );
+            }
         }
 
         abortControllerRef.current = new AbortController();
@@ -491,10 +539,14 @@ const AIChatPanel = ({ isOpen, onClose }) => {
                         "Content-Type": "application/json"
                     },
                     body: JSON.stringify({
-                        projectId: currentProject._id,
+                        mode,
                         message: cleanMessage,
                         history,
-                        projectContext
+
+                        ...(mode === "agent" && {
+                            projectId: currentProject._id,
+                            projectContext
+                        })
                     }),
                     signal: abortControllerRef.current.signal
                 }
@@ -593,6 +645,12 @@ const AIChatPanel = ({ isOpen, onClose }) => {
         )}px`;
     };
 
+    const isSendDisabled =
+    !input.trim() ||
+    isWorking ||
+    (mode === "agent" && !currentProject?._id);
+
+
     return (
         <AnimatePresence>
             {isOpen && (
@@ -613,7 +671,7 @@ const AIChatPanel = ({ isOpen, onClose }) => {
                     <header className="flex h-12 shrink-0 items-center justify-between px-3">
                         <div className={`font-plex text-[12px] tracking-wide ${isDark ? "text-white/45" : "text-slate-400"
                             }`}>
-                            ZS Code Agent
+                            ZS Code {mode === "ask" ? "Ask" : "Agent"}
                         </div>
 
                         <button
@@ -662,7 +720,9 @@ const AIChatPanel = ({ isOpen, onClose }) => {
 
                                     <p className={`mt-2 font-plex text-[12px] ${isDark ? "text-white/30" : "text-slate-400"
                                         }`}>
-                                        Ask ZS Code to build something
+                                        {mode === "ask"
+                                            ? "Ask anything. Explore ideas and get answers."
+                                            : "Ask ZS Code to build something"}
                                     </p>
                                 </div>
                             )}
@@ -769,7 +829,11 @@ const AIChatPanel = ({ isOpen, onClose }) => {
                                 : "border-emerald-300 bg-emerald-50 text-emerald-600"
                                 }`}>
                                 <FaCheck className="text-[10px]" />
-                                <span>Command completed successfully.</span>
+                                <span>
+                                    {mode === "ask"
+                                        ? "Answer generated successfully."
+                                        : "Command completed successfully."}
+                                </span>
                             </div>
                         )}
 
@@ -795,6 +859,59 @@ const AIChatPanel = ({ isOpen, onClose }) => {
                         )}
                     </div>
 
+                    <div className={`mx-4.5 mb-0 grid grid-cols-2 gap-1 rounded-xl border p-0 ${isDark
+                        ? "border-white/[0.08] bg-[#202020]"
+                        : "border-black/[0.07] bg-[#eeeeee]"
+                        }`}>
+
+                        <button
+                            type="button"
+                            onClick={() => handleModeChange("ask")}
+                            disabled={isWorking}
+                            aria-pressed={mode === "ask"}
+                            className={`flex flex-col items-start rounded-lg px-3 py-2 transition-all duration-200 ${mode === "ask"
+                                ? isDark
+                                    ? "bg-[#353535] text-white shadow-sm"
+                                    : "bg-white text-slate-900 shadow-sm"
+                                : isDark
+                                    ? "text-white/40 hover:text-white/70"
+                                    : "text-slate-500 hover:text-slate-800"
+                                }`}
+                        >
+                            <span className="font-plex text-[14px] font-semibold">
+                                Ask
+                            </span>
+
+                            <span className="mt-0.5 font-plex text-[12px] opacity-60">
+                                Chat & web search
+                            </span>
+                        </button>
+
+                        <button
+                            type="button"
+                            onClick={() => handleModeChange("agent")}
+                            disabled={isWorking}
+                            aria-pressed={mode === "agent"}
+                            className={`flex flex-col items-start rounded-lg px-3 py-2 transition-all duration-300 ${mode === "agent"
+                                ? isDark
+                                    ? "bg-[#353535] text-white shadow-sm"
+                                    : "bg-white text-slate-900 shadow-sm"
+                                : isDark
+                                    ? "text-white/40 hover:text-white/70"
+                                    : "text-slate-500 hover:text-slate-800"
+                                }`}
+                        >
+                            <span className="font-plex text-[14px] font-semibold">
+                                Agent
+                            </span>
+
+                            <span className="mt-0.5 font-plex text-[12px] opacity-60">
+                                Build & edit projects
+                            </span>
+                        </button>
+
+                    </div>
+
                     <div className="shrink-0 px-4 pb-4 pt-3">
                         <div className={`relative flex min-h-[52px] items-center rounded-2xl border px-4 transition-all duration-200 ${isDark
                             ? "border-white/[0.09] bg-[#2d2a2a]"
@@ -812,8 +929,8 @@ const AIChatPanel = ({ isOpen, onClose }) => {
                                         : "Open a project first..."
                                 }
                                 className={`ai-chat-input min-w-0 flex-1 resize-none overflow-y-auto bg-transparent pr-10 font-plex text-[14px] leading-6 outline-none ${isDark
-                                        ? "text-white placeholder:text-white/30"
-                                        : "text-slate-900 placeholder:text-slate-400"
+                                    ? "text-white placeholder:text-white/30"
+                                    : "text-slate-900 placeholder:text-slate-400"
                                     } ${isWorking ? "cursor-not-allowed opacity-50" : ""
                                     }`}
                                 style={{
@@ -821,24 +938,19 @@ const AIChatPanel = ({ isOpen, onClose }) => {
                                 }}
                             />
 
+
                             <button
                                 type="button"
                                 onClick={handleSend}
-                                disabled={
-                                    !input.trim() ||
-                                    isWorking ||
-                                    !currentProject?._id
-                                }
+                                disabled={isSendDisabled}
                                 aria-label="Send message"
-                                className={`absolute right-2 bottom-2.5 flex h-8 w-8 items-center justify-center rounded-xl transition-all ${!input.trim() ||
-                                    isWorking ||
-                                    !currentProject?._id
-                                    ? isDark
-                                        ? "bg-white/[0.06] text-white/20"
-                                        : "bg-black/[0.05] text-slate-300"
-                                    : isDark
-                                        ? "bg-white text-black hover:bg-white/90"
-                                        : "bg-black text-white hover:bg-black/85"
+                                className={`absolute right-2 bottom-2.5 flex h-8 w-8 items-center justify-center rounded-xl transition-all duration-200 ${isSendDisabled
+                                        ? isDark
+                                            ? "bg-white/[0.06] text-white/20 cursor-not-allowed"
+                                            : "bg-black/[0.05] text-slate-300 cursor-not-allowed"
+                                        : isDark
+                                            ? "bg-white text-black hover:bg-white/90 shadow-sm"
+                                            : "bg-black text-white hover:bg-black/85 shadow-sm"
                                     }`}
                             >
                                 {isWorking
@@ -846,6 +958,7 @@ const AIChatPanel = ({ isOpen, onClose }) => {
                                     : <FaArrowUp className="text-[12px]" />
                                 }
                             </button>
+
                         </div>
                     </div>
                 </motion.aside>
